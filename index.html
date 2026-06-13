@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Garage Express — DMV Intake & Operations System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0B0B0C; --panel:#141416; --panel2:#1A1A1D; --line:#2A2A2F;
+    --paper:#F4F2EC; --muted:#9C9CA4; --gold:#E9A93D; --gold-hi:#F8CE74; --gold-lo:#C9882A;
+    --navy:#1E3A5F; --warn:#E2576B; --ok:#5BBF8A; --info:#5B9BD5;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+  body{background:var(--ink);color:var(--paper);font-family:'Archivo',system-ui,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:var(--gold);text-decoration:none}
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:4px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  .hidden{display:none!important}
+
+  /* ── View switch ── */
+  .viewbar{position:sticky;top:0;z-index:80;background:rgba(11,11,12,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .viewbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 20px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand .mark{width:32px;height:32px;border-radius:7px;background:linear-gradient(150deg,var(--gold-hi),var(--gold-lo));display:grid;place-items:center;color:#1a1206;font-family:'Anton',sans-serif;font-size:18px}
+  .brand b{font-family:'Anton',sans-serif;font-weight:400;font-size:17px;letter-spacing:.02em}
+  .brand b span{color:var(--gold)}
+  .toggle{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:3px}
+  .toggle button{background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:7px;font-weight:600;font-size:13.5px}
+  .toggle button.on{background:var(--gold);color:#1a1206}
+
+  /* ── Shared ── */
+  .display{font-family:'Anton',sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.01em}
+  section{padding:40px 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:24px}
+  .sec-head .num{font-family:'Anton',sans-serif;color:var(--gold);font-size:17px}
+  .sec-head h2{font-family:'Anton',sans-serif;font-weight:400;font-size:clamp(22px,4vw,30px);text-transform:uppercase}
+  .sec-head p{color:var(--muted);font-size:14px;margin-left:auto;max-width:34ch;text-align:right}
+  @media(max-width:640px){.sec-head p{display:none}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+  .card h3{font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:15px;font-weight:700}
+  .divider{height:1px;background:var(--line);margin:18px 0}
+  .sub{font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;font-weight:700}
+  .btn-primary{background:var(--gold);color:#1a1206;border:none;padding:14px 24px;border-radius:10px;font-weight:700;font-size:16px}
+  .btn-primary:disabled{opacity:.4;cursor:not-allowed}
+  .btn-ghost{background:transparent;color:var(--paper);border:1px solid var(--line);padding:12px 20px;border-radius:10px;font-weight:600}
+
+  /* ════════ CUSTOMER ════════ */
+  .hero{padding:54px 0 30px;position:relative;overflow:hidden}
+  .hero .wrap{position:relative;z-index:2}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--gold);font-size:12.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin-bottom:16px}
+  .eyebrow::before{content:"";width:24px;height:1px;background:var(--gold)}
+  .hero h1{font-family:'Anton',sans-serif;font-size:clamp(36px,7vw,68px);line-height:.98;text-transform:uppercase;max-width:14ch}
+  .hero h1 em{color:var(--gold);font-style:normal}
+  .hero p.lede{margin-top:18px;max-width:46ch;color:var(--muted);font-size:17px}
+  .hero-glow{position:absolute;top:-120px;right:-160px;width:500px;height:500px;background:radial-gradient(circle,rgba(233,169,61,.16),transparent 62%);z-index:1;pointer-events:none}
+  .trustrow{margin-top:26px;display:flex;flex-wrap:wrap;gap:22px;color:var(--muted);font-size:14px}
+  .trustrow b{color:var(--paper)}
+
+  .calc{display:grid;grid-template-columns:1fr;gap:24px}
+  @media(min-width:860px){.calc{grid-template-columns:1.05fr .95fr;align-items:start}}
+  .opt{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-bottom:9px;background:var(--panel2);transition:.15s}
+  .opt:hover{border-color:#3a3a42}
+  .opt.sel{border-color:var(--gold);background:rgba(233,169,61,.07)}
+  .opt input{accent-color:var(--gold);width:18px;height:18px;flex:none}
+  .opt .lbl{flex:1}.opt .lbl .t{font-weight:600}.opt .lbl .d{font-size:12.5px;color:var(--muted)}
+  .opt .price{font-family:'Anton',sans-serif;font-size:17px;color:var(--gold)}
+
+  .plate-stage{position:sticky;top:70px}
+  .plate{background:linear-gradient(180deg,#fdfdfd,#eef0f2);border-radius:12px;padding:13px 16px 15px;border:2px solid #c7ccd1;box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 2px 0 #fff;color:#0a2b6b;position:relative}
+  .plate::before,.plate::after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#9aa0a6,#4c5056);top:9px}
+  .plate::before{left:14px}.plate::after{right:14px}
+  .plate .state{text-align:center;font-family:'Anton',sans-serif;letter-spacing:.18em;font-size:14px;color:#0a2b6b}
+  .plate .num{text-align:center;font-family:'Anton',sans-serif;font-size:clamp(38px,9vw,56px);letter-spacing:.06em;color:#16489e;line-height:1;text-shadow:0 1px 0 #fff}
+  .plate .num .dollar{font-size:.6em;vertical-align:top;color:#0a2b6b}
+  .plate .foot{display:flex;justify-content:space-between;font-size:10.5px;color:#0a2b6b;font-weight:700;letter-spacing:.05em;margin-top:4px;text-transform:uppercase}
+  .breakdown{margin-top:16px}
+  .breakdown .row{display:flex;justify-content:space-between;padding:7px 0;font-size:14.5px;border-bottom:1px dashed var(--line)}
+  .breakdown .row span:first-child{color:var(--muted)}
+  .breakdown .row.total{border-bottom:none;padding-top:13px;font-family:'Anton',sans-serif;font-size:21px}
+  .breakdown .row.total span:last-child{color:var(--gold)}
+  .empty-note{color:var(--muted);font-size:14px;font-style:italic}
+
+  .q{border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:var(--panel2);margin-bottom:11px}
+  .q .qt{font-weight:600;margin-bottom:9px}.q .qt small{display:block;color:var(--muted);font-weight:400;font-size:12.5px;margin-top:3px}
+  .yn{display:flex;gap:8px}
+  .yn button{flex:1;border:1px solid var(--line);background:transparent;color:var(--paper);padding:9px;border-radius:8px;font-weight:600;font-size:14px;transition:.15s}
+  .yn button.on-yes{background:var(--warn);border-color:var(--warn);color:#fff}
+  .yn button.on-no{background:var(--ok);border-color:var(--ok);color:#06281a}
+  .flag{margin-top:12px;border-radius:11px;padding:13px 15px;display:none;font-size:14px;line-height:1.5}
+  .flag.warn{display:block;background:rgba(226,87,107,.1);border:1px solid rgba(226,87,107,.4)}
+  .flag.clear{display:block;background:rgba(91,191,138,.1);border:1px solid rgba(91,191,138,.35)}
+  .flag b{color:var(--paper)}
+
+  /* intake form */
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  .field input,.field select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:11px 13px;color:var(--paper);font-size:15px}
+  .field input:focus,.field select:focus{border-color:var(--gold);outline:none}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.grid2{grid-template-columns:1fr}}
+
+  /* upload */
+  .uprow{border:1px dashed var(--line);border-radius:11px;padding:14px;margin-bottom:10px;background:var(--panel2);transition:.15s}
+  .uprow.done{border-style:solid;border-color:var(--ok);background:rgba(91,191,138,.06)}
+  .uprow.req-empty{border-color:rgba(226,87,107,.5)}
+  .uprow .uh{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .uprow .uh .ut{font-weight:600;font-size:14.5px}
+  .uprow .uh .ut small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+  .uprow .pick{background:var(--navy);color:#dce9f7;border:1px solid #2c4f78;border-radius:8px;padding:8px 13px;font-size:13px;font-weight:600;white-space:nowrap}
+  .uprow.done .pick{background:transparent;border-color:var(--ok);color:var(--ok)}
+  .uprow input[type=file]{display:none}
+  .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+  .thumb{position:relative;width:62px;height:62px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#000}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  .thumb .pdf{width:100%;height:100%;display:grid;place-items:center;font-size:11px;color:var(--muted);background:var(--panel)}
+  .thumb .rm{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.75);color:#fff;border:none;font-size:12px;line-height:1;display:grid;place-items:center}
+
+  .confirm{text-align:center;padding:30px 22px}
+  .confirm .check{width:64px;height:64px;border-radius:50%;background:rgba(91,191,138,.15);border:2px solid var(--ok);color:var(--ok);display:grid;place-items:center;font-size:32px;margin:0 auto 16px}
+  .confirm h3{font-family:'Anton',sans-serif;font-size:26px;color:var(--paper);margin-bottom:8px;letter-spacing:.02em}
+  .confirm .oid{font-family:'Anton',sans-serif;color:var(--gold);font-size:20px;margin:10px 0}
+
+  /* ════════ OWNER DASHBOARD ════════ */
+  .login{max-width:380px;margin:80px auto;text-align:center}
+  .login .card{padding:30px}
+  .login h2{font-family:'Anton',sans-serif;font-size:26px;margin-bottom:6px}
+  .login p{color:var(--muted);font-size:14px;margin-bottom:20px}
+  .login input{text-align:center;letter-spacing:.5em;font-size:22px}
+  .login .hint{margin-top:14px;font-size:12.5px;color:var(--muted)}
+
+  .dash{padding:26px 0 60px}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:13px;margin-bottom:24px}
+  @media(min-width:720px){.stats{grid-template-columns:repeat(4,1fr)}}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px}
+  .stat .k{font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+  .stat .v{font-family:'Anton',sans-serif;font-size:32px;margin-top:5px}
+  .stat .v.gold{color:var(--gold)}.stat .v.ok{color:var(--ok)}.stat .v.info{color:var(--info)}
+
+  .dash-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+  .dash-head h2{font-family:'Anton',sans-serif;font-size:24px}
+  .filters{display:flex;gap:7px;flex-wrap:wrap}
+  .filters button{background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:7px 13px;border-radius:8px;font-size:13px;font-weight:600}
+  .filters button.on{background:var(--gold);border-color:var(--gold);color:#1a1206}
+
+  .board{display:grid;grid-template-columns:1fr;gap:11px}
+  .order{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px 17px;cursor:pointer;transition:.15s;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
+  .order:hover{border-color:#3a3a42}
+  .order.flagged{border-left:3px solid var(--warn)}
+  .order .oid{font-family:'Anton',sans-serif;font-size:15px;color:var(--gold)}
+  .order .who b{display:block;font-weight:600}
+  .order .who small{color:var(--muted);font-size:12.5px}
+  .order .right{text-align:right}
+  .order .amt{font-family:'Anton',sans-serif;font-size:18px}
+  .badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:20px;margin-top:3px}
+  .badge.new{background:rgba(91,155,213,.16);color:var(--info)}
+  .badge.reviewing{background:rgba(233,169,61,.16);color:var(--gold)}
+  .badge.dmv{background:rgba(30,58,95,.4);color:#9cc4f0}
+  .badge.ready{background:rgba(91,191,138,.16);color:var(--ok)}
+  .badge.done{background:rgba(156,156,164,.16);color:var(--muted)}
+  .flagdot{color:var(--warn);font-size:12px;font-weight:700}
+  .empty-board{text-align:center;color:var(--muted);padding:50px 20px;border:1px dashed var(--line);border-radius:14px}
+  .empty-board b{color:var(--paper);display:block;margin-bottom:6px;font-size:16px}
+
+  /* order detail drawer */
+  .drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:none}
+  .drawer-bg.open{display:block}
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--ink);border-left:1px solid var(--line);z-index:91;transform:translateX(100%);transition:transform .25s;overflow-y:auto;display:none}
+  .drawer.open{transform:translateX(0);display:block}
+  .drawer-inner{padding:22px}
+  .drawer .dclose{position:absolute;top:16px;right:16px;background:var(--panel2);border:1px solid var(--line);color:var(--paper);width:34px;height:34px;border-radius:9px;font-size:18px}
+  .drawer h3{font-family:'Anton',sans-serif;font-size:22px;margin-bottom:2px}
+  .drawer .dsub{color:var(--muted);font-size:13px;margin-bottom:18px}
+  .dsection{margin-bottom:20px}
+  .dsection .dl{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:9px}
+  .kv{display:flex;justify-content:space-between;padding:6px 0;font-size:14.5px;border-bottom:1px dashed var(--line)}
+  .kv span:first-child{color:var(--muted)}
+  .dflag{background:rgba(226,87,107,.1);border:1px solid rgba(226,87,107,.4);border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:8px}
+  .dflag b{color:var(--warn)}
+  .ddocs{display:flex;flex-wrap:wrap;gap:9px}
+  .ddoc{width:84px}
+  .ddoc .box{width:84px;height:84px;border-radius:9px;overflow:hidden;border:1px solid var(--line);background:#000;cursor:pointer}
+  .ddoc .box img{width:100%;height:100%;object-fit:cover}
+  .ddoc .box .pdf{width:100%;height:100%;display:grid;place-items:center;color:var(--muted);font-size:11px;background:var(--panel)}
+  .ddoc .cap{font-size:11px;color:var(--muted);margin-top:4px;text-align:center;line-height:1.3}
+  .statusrow{display:flex;gap:7px;flex-wrap:wrap}
+  .statusrow button{flex:1;min-width:72px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:9px 6px;border-radius:8px;font-size:12px;font-weight:600}
+  .statusrow button.on{background:var(--gold);border-color:var(--gold);color:#1a1206}
+  .notes{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--paper);font-size:14px;min-height:70px;resize:vertical}
+  .drawer .actbtns{display:flex;gap:9px;margin-top:8px}
+
+  /* lightbox */
+  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:95;display:none;place-items:center;padding:24px}
+  .lightbox.open{display:grid}
+  .lightbox img{max-width:100%;max-height:90vh;border-radius:8px}
+  .lightbox .lbclose{position:absolute;top:18px;right:18px;background:rgba(255,255,255,.1);border:none;color:#fff;width:40px;height:40px;border-radius:10px;font-size:22px}
+
+  footer{border-top:1px solid var(--line);padding:30px 0;color:var(--muted);font-size:13.5px;margin-top:20px}
+  footer .wrap{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ok);color:#06281a;font-weight:700;padding:11px 20px;border-radius:24px;z-index:99;opacity:0;transition:.25s;pointer-events:none;font-size:14px}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .demo-tag{position:fixed;bottom:16px;left:16px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:11.5px;padding:6px 12px;border-radius:18px;z-index:60}
+  .demo-tag b{color:var(--gold)}
+</style>
+</head>
+<body>
+
+<!-- VIEW SWITCH -->
+<div class="viewbar">
+  <div class="wrap">
+    <div class="brand"><div class="mark">G</div><b>THE GARAGE <span>EXPRESS</span></b></div>
+    <div class="toggle">
+      <button id="tabCust" class="on" onclick="setView('customer')">Customer site</button>
+      <button id="tabOwner" onclick="setView('owner')">Owner dashboard</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ CUSTOMER VIEW ════════════════ -->
+<div id="custView">
+  <header class="hero">
+    <div class="hero-glow"></div>
+    <div class="wrap">
+      <span class="eyebrow">Same-day DMV services · Queens, NY</span>
+      <h1>Rejected by the DMV? <em>We fix it.</em></h1>
+      <p class="lede">Get your price, pre-screen for the mistakes that get people rejected, and upload your documents — all before you walk in.</p>
+      <div class="trustrow"><span><b>Same-day</b> turnaround</span><span><b>Walk-ins</b> welcome</span><span><b>Open 6 days</b></span></div>
+    </div>
+  </header>
+
+  <!-- 01 quote -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><span class="num">01</span><h2>Build your quote</h2><p>Pick a service, choose your speed, add what applies.</p></div>
+      <div class="calc">
+        <div class="card">
+          <h3>Service</h3>
+          <label class="opt" data-svc><input type="radio" name="svc" value="plate" data-label="Plate transfer / surrender"><span class="lbl"><span class="t">Plate transfer / surrender</span><span class="d">Move plates or surrender for refund</span></span></label>
+          <label class="opt" data-svc><input type="radio" name="svc" value="reg" data-label="Registration renewal"><span class="lbl"><span class="t">Registration renewal</span><span class="d">Renew expired or expiring registration</span></span></label>
+          <label class="opt" data-svc><input type="radio" name="svc" value="title" data-label="Title transfer"><span class="lbl"><span class="t">Title transfer</span><span class="d">New owner, sale, or gift transfer</span></span></label>
+          <label class="opt" data-svc><input type="radio" name="svc" value="notary" data-label="Notary only"><span class="lbl"><span class="t">Notary only</span><span class="d">Document notarization, no DMV filing</span></span></label>
+          <div class="divider"></div><div class="sub">Speed</div>
+          <label class="opt" data-speed><input type="radio" name="speed" value="40" data-label="2-day service"><span class="lbl"><span class="t">2-day service</span><span class="d">Standard processing</span></span><span class="price">$40</span></label>
+          <label class="opt" data-speed><input type="radio" name="speed" value="80" data-label="Same-day service"><span class="lbl"><span class="t">Same-day service</span><span class="d">In and out today</span></span><span class="price">$80</span></label>
+          <div class="divider"></div><div class="sub">Add-ons</div>
+          <label class="opt" data-add><input type="checkbox" value="5" data-label="DMV forms prepared"><span class="lbl"><span class="t">DMV forms prepared</span><span class="d">We fill out the paperwork</span></span><span class="price">$5</span></label>
+          <label class="opt" data-add><input type="checkbox" value="2" data-label="Notary stamp"><span class="lbl"><span class="t">Notary stamp</span><span class="d">Per document</span></span><span class="price">$2</span></label>
+          <label class="opt" data-add><input type="checkbox" value="20" data-label="Plate surrender filing"><span class="lbl"><span class="t">Plate surrender filing</span><span class="d">Official surrender + receipt</span></span><span class="price">$20</span></label>
+        </div>
+        <div class="plate-stage">
+          <div class="card">
+            <h3>Your price</h3>
+            <div class="plate"><div class="state">NEW YORK</div><div class="num"><span class="dollar">$</span><span id="plateNum">0</span></div><div class="foot"><span>THE GARAGE EXPRESS</span><span>HOLLIS · NY</span></div></div>
+            <div class="breakdown" id="breakdown"><div class="empty-note">Select a service and speed to see your price.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 pre-screen -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><span class="num">02</span><h2>30-second pre-screen</h2><p>The three things that get people rejected — catch them now.</p></div>
+      <div class="q"><div class="qt">Is your auto insurance currently active and in your name?<small>An expired or mismatched insurance card is the #1 cause of rejection.</small></div><div class="yn" data-q="insurance"><button type="button" data-a="yes">Yes</button><button type="button" data-a="no">No / not sure</button></div></div>
+      <div class="q"><div class="qt">Does the name on your ID exactly match the vehicle paperwork?<small>Even a middle initial or maiden name can stop a transfer.</small></div><div class="yn" data-q="name"><button type="button" data-a="yes">Yes, exact match</button><button type="button" data-a="no">No / not sure</button></div></div>
+      <div class="q"><div class="qt">Have you been rejected by the DMV for this before?<small>If so, we'll pull the reason first so it doesn't repeat.</small></div><div class="yn" data-q="prior"><button type="button" data-a="yes">Yes</button><button type="button" data-a="no">No</button></div></div>
+      <div class="flag" id="flag"></div>
+    </div>
+  </section>
+
+  <!-- 03 intake + upload -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><span class="num">03</span><h2>Your info & documents</h2><p>Upload your documents now so the shop can verify before you arrive.</p></div>
+      <div class="calc">
+        <div class="card">
+          <h3>Contact & vehicle</h3>
+          <div class="grid2">
+            <div class="field"><label>Full name</label><input id="f_name" placeholder="As it appears on your ID"></div>
+            <div class="field"><label>Phone</label><input id="f_phone" placeholder="(917) 555-0123"></div>
+          </div>
+          <div class="field"><label>Email (for confirmation)</label><input id="f_email" placeholder="you@email.com"></div>
+          <div class="grid2">
+            <div class="field"><label>Vehicle plate or VIN</label><input id="f_plate" placeholder="ABC-1234"></div>
+            <div class="field"><label>Vehicle make / model</label><input id="f_vehicle" placeholder="Honda Accord"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Upload documents</h3>
+          <div id="uploads"><p class="empty-note">Select a service above to see which documents to upload.</p></div>
+        </div>
+      </div>
+      <div style="margin-top:22px;text-align:center">
+        <button id="submitBtn" class="btn-primary" disabled onclick="submitOrder()">Submit to The Garage Express</button>
+        <p class="empty-note" id="submitNote" style="margin-top:10px">Complete your quote, contact info, and required documents to submit.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- confirmation -->
+  <section id="confirmSec" class="hidden">
+    <div class="wrap"><div class="card confirm">
+      <div class="check">✓</div>
+      <h3>Order received</h3>
+      <p style="color:var(--muted);max-width:38ch;margin:0 auto">The Garage Express has your documents and details. They'll text you to confirm pickup or any issues.</p>
+      <div class="oid" id="confirmId">#GX-0000</div>
+      <button class="btn-ghost" onclick="resetCustomer()">Start another order</button>
+    </div></div>
+  </section>
+
+  <footer><div class="wrap"><span>The Garage Express · Hollis, Queens NY · <a href="https://instagram.com/gexpressdmv" target="_blank" rel="noopener">@gexpressdmv</a></span><span>Customer intake</span></div></footer>
+</div>
+
+<!-- ════════════════ OWNER VIEW ════════════════ -->
+<div id="ownerView" class="hidden">
+  <!-- login -->
+  <div id="loginGate" class="login">
+    <div class="card">
+      <h2>Owner login</h2>
+      <p>Enter your access code to open the operations dashboard.</p>
+      <div class="field"><input id="pass" type="password" maxlength="4" placeholder="••••" inputmode="numeric" onkeydown="if(event.key==='Enter')tryLogin()"></div>
+      <button class="btn-primary" style="width:100%" onclick="tryLogin()">Open dashboard</button>
+      <div class="hint">Demo code: <b>1234</b></div>
+    </div>
+  </div>
+
+  <!-- dashboard -->
+  <div id="dashboard" class="dash hidden">
+    <div class="wrap">
+      <div class="stats">
+        <div class="stat"><div class="k">New orders</div><div class="v info" id="st_new">0</div></div>
+        <div class="stat"><div class="k">In progress</div><div class="v gold" id="st_prog">0</div></div>
+        <div class="stat"><div class="k">Ready for pickup</div><div class="v ok" id="st_ready">0</div></div>
+        <div class="stat"><div class="k">Revenue (all)</div><div class="v gold" id="st_rev">$0</div></div>
+      </div>
+
+      <div class="dash-head">
+        <h2>Order pipeline</h2>
+        <div class="filters" id="filters">
+          <button class="on" data-f="all">All</button>
+          <button data-f="new">New</button>
+          <button data-f="reviewing">Reviewing</button>
+          <button data-f="dmv">At DMV</button>
+          <button data-f="ready">Ready</button>
+          <button data-f="done">Completed</button>
+          <button data-f="flagged">⚠ Flagged</button>
+        </div>
+      </div>
+
+      <div class="board" id="board"></div>
+      <div style="margin-top:18px;text-align:center">
+        <button class="btn-ghost" onclick="seedDemo()">Add sample orders</button>
+        <button class="btn-ghost" onclick="clearAll()" style="border-color:rgba(226,87,107,.4);color:var(--warn)">Clear all data</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- order drawer -->
+<div class="drawer-bg" id="drawerBg" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer"><div class="drawer-inner" id="drawerInner"></div><button class="dclose" onclick="closeDrawer()">×</button></div>
+
+<!-- lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()"><button class="lbclose">×</button><img id="lbImg" src="" alt="Document"></div>
+
+<div class="toast" id="toast"></div>
+<div class="demo-tag">⚡ <b>Working demo</b> — submit an order, then open the dashboard</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ─────────── persistence layer (window.storage + in-memory fallback) ─────────── */
+var Store={
+  mem:{},
+  async get(k){
+    try{ var r=await window.storage.get(k); return r&&r.value?JSON.parse(r.value):null; }
+    catch(e){ return (k in this.mem)?this.mem[k]:null; }
+  },
+  async set(k,v){
+    this.mem[k]=v;
+    try{ await window.storage.set(k,JSON.stringify(v)); }catch(e){}
+  }
+};
+var ORDERS_KEY='gx:orders';
+var docBlobs={}; // session-only full-res images, keyed orderId -> {docKey:[dataURL,...]}
+
+/* ─────────── state ─────────── */
+var S={svc:null,svcLabel:null,speed:0,speedLabel:null,adds:[],
+       answers:{insurance:null,name:null,prior:null},
+       files:{}, // docKey -> [{name,type,thumb,full}]
+       contact:{}};
+
+var DOCS={
+  plate:[{key:'title',t:'Vehicle title or registration',req:true},{key:'ins',t:'Insurance card (FS-20)',req:true},{key:'plates',t:'Photo of plates (if surrendering)',req:false}],
+  reg:[{key:'reg',t:'Current/expired registration',req:true},{key:'ins',t:'Insurance card (FS-20)',req:true},{key:'insp',t:'Inspection certificate',req:false}],
+  title:[{key:'title',t:'Signed title',req:true},{key:'bos',t:'Bill of sale',req:true},{key:'ins',t:'Insurance card (FS-20)',req:true},{key:'tax',t:'Sales tax form (DTF-802)',req:false}],
+  notary:[{key:'doc',t:'Document(s) to notarize',req:true}]
+};
+
+function money(n){return '$'+Number(n).toFixed(0);}
+function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show');},1900);}
+
+/* ─────────── view switch ─────────── */
+window.setView=function(v){
+  document.getElementById('custView').classList.toggle('hidden',v!=='customer');
+  document.getElementById('ownerView').classList.toggle('hidden',v!=='owner');
+  document.getElementById('tabCust').classList.toggle('on',v==='customer');
+  document.getElementById('tabOwner').classList.toggle('on',v==='owner');
+  if(v==='owner'&&ownerAuthed){renderDash();}
+  window.scrollTo(0,0);
+};
+
+/* ─────────── CUSTOMER: calculator ─────────── */
+function selectOpt(group,el){document.querySelectorAll(group).forEach(function(o){o.classList.remove('sel');});if(el)el.classList.add('sel');}
+
+document.querySelectorAll('[data-svc] input').forEach(function(i){i.addEventListener('change',function(){S.svc=i.value;S.svcLabel=i.dataset.label;selectOpt('[data-svc]',i.closest('.opt'));S.files={};renderAll();});});
+document.querySelectorAll('[data-speed] input').forEach(function(i){i.addEventListener('change',function(){S.speed=parseInt(i.value,10);S.speedLabel=i.dataset.label;selectOpt('[data-speed]',i.closest('.opt'));renderAll();});});
+document.querySelectorAll('[data-add] input').forEach(function(i){i.addEventListener('change',function(){i.closest('.opt').classList.toggle('sel',i.checked);S.adds=[];document.querySelectorAll('[data-add] input:checked').forEach(function(c){S.adds.push({v:parseInt(c.value,10),label:c.dataset.label});});renderAll();});});
+
+document.querySelectorAll('.yn').forEach(function(row){row.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){var q=row.dataset.q,a=b.dataset.a;S.answers[q]=a;row.querySelectorAll('button').forEach(function(x){x.classList.remove('on-yes','on-no');});b.classList.add(a==='yes'?'on-yes':'on-no');renderAll();});});});
+
+['f_name','f_phone','f_email','f_plate','f_vehicle'].forEach(function(id){document.getElementById(id).addEventListener('input',function(){S.contact[id]=this.value.trim();updateSubmit();});});
+
+function calcTotal(){var t=S.speed;S.adds.forEach(function(a){t+=a.v;});return t;}
+
+function renderPlate(){
+  var total=calcTotal(),rows=[];
+  if(S.speedLabel)rows.push([S.speedLabel,S.speed]);
+  S.adds.forEach(function(a){rows.push([a.label,a.v]);});
+  document.getElementById('plateNum').textContent=total>0?total:'0';
+  var bd=document.getElementById('breakdown');
+  if(!S.svc||!S.speed){bd.innerHTML='<div class="empty-note">Select a service and speed to see your price.</div>';return;}
+  var h='';if(S.svcLabel)h+='<div class="row"><span>'+S.svcLabel+'</span><span>included</span></div>';
+  rows.forEach(function(r){h+='<div class="row"><span>'+r[0]+'</span><span>'+money(r[1])+'</span></div>';});
+  h+='<div class="row total"><span>Total</span><span>'+money(total)+'</span></div>';bd.innerHTML=h;
+}
+
+function renderFlag(){
+  var f=document.getElementById('flag'),issues=[];
+  if(S.answers.insurance==='no')issues.push("Bring active insurance in your name.");
+  if(S.answers.name==='no')issues.push("Name mismatch — bring supporting docs (marriage cert, court order).");
+  if(S.answers.prior==='yes')issues.push("Previously rejected — we'll pull the prior reason first.");
+  var answered=Object.values(S.answers).filter(Boolean).length;
+  if(answered<3){f.className='flag';f.innerHTML='';return;}
+  if(issues.length){f.className='flag warn';f.innerHTML='<b>Heads up — flag these before you come in:</b><br>• '+issues.join('<br>• ');}
+  else{f.className='flag clear';f.innerHTML="<b>You're clear.</b> Nothing in the top three rejection causes applies.";}
+}
+
+function renderUploads(){
+  var c=document.getElementById('uploads');
+  if(!S.svc||!DOCS[S.svc]){c.innerHTML='<p class="empty-note">Select a service above to see which documents to upload.</p>';return;}
+  var h='';
+  DOCS[S.svc].forEach(function(d){
+    var got=S.files[d.key]||[];
+    var cls='uprow'+(got.length?' done':(d.req?' req-empty':''));
+    h+='<div class="'+cls+'"><div class="uh"><div class="ut">'+d.t+' '+(d.req?'<small style="color:var(--warn)">Required</small>':'<small>Optional</small>')+'</div>';
+    h+='<label class="pick">'+(got.length?'✓ '+got.length+' file'+(got.length>1?'s':''):'Add photo')+'<input type="file" accept="image/*,application/pdf" multiple data-doc="'+d.key+'"></label></div>';
+    if(got.length){h+='<div class="thumbs">';got.forEach(function(f,idx){
+      if(f.type.indexOf('image')===0){h+='<div class="thumb"><img src="'+f.thumb+'"><button class="rm" data-rm="'+d.key+'" data-idx="'+idx+'">×</button></div>';}
+      else{h+='<div class="thumb"><div class="pdf">PDF</div><button class="rm" data-rm="'+d.key+'" data-idx="'+idx+'">×</button></div>';}
+    });h+='</div>';}
+    h+='</div>';
+  });
+  c.innerHTML=h;
+  c.querySelectorAll('input[type=file]').forEach(function(inp){inp.addEventListener('change',function(e){handleFiles(inp.dataset.doc,e.target.files);});});
+  c.querySelectorAll('.rm').forEach(function(b){b.addEventListener('click',function(){S.files[b.dataset.rm].splice(parseInt(b.dataset.idx,10),1);if(!S.files[b.dataset.rm].length)delete S.files[b.dataset.rm];renderUploads();updateSubmit();});});
+}
+
+function handleFiles(docKey,fileList){
+  var arr=S.files[docKey]||(S.files[docKey]=[]);
+  Array.prototype.forEach.call(fileList,function(file){
+    var reader=new FileReader();
+    reader.onload=function(ev){
+      var full=ev.target.result;
+      if(file.type.indexOf('image')===0){
+        makeThumb(full,function(thumb){arr.push({name:file.name,type:file.type,thumb:thumb,full:full});renderUploads();updateSubmit();});
+      }else{
+        arr.push({name:file.name,type:file.type,thumb:'',full:full});renderUploads();updateSubmit();
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function makeThumb(dataURL,cb){
+  var img=new Image();
+  img.onload=function(){
+    var max=200,scale=Math.min(max/img.width,max/img.height,1);
+    var cv=document.createElement('canvas');cv.width=img.width*scale;cv.height=img.height*scale;
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    cb(cv.toDataURL('image/jpeg',0.6));
+  };
+  img.onerror=function(){cb(dataURL);};
+  img.src=dataURL;
+}
+
+function requiredMet(){
+  if(!S.svc||!DOCS[S.svc])return false;
+  return DOCS[S.svc].filter(function(d){return d.req;}).every(function(d){return (S.files[d.key]||[]).length>0;});
+}
+
+function updateSubmit(){
+  var hasQuote=S.svc&&S.speed;
+  var hasContact=S.contact.f_name&&S.contact.f_phone;
+  var ok=hasQuote&&hasContact&&requiredMet();
+  var btn=document.getElementById('submitBtn'),note=document.getElementById('submitNote');
+  btn.disabled=!ok;
+  if(ok){note.textContent='Ready to submit. Your documents stay private to the shop.';}
+  else{
+    var miss=[];
+    if(!hasQuote)miss.push('select a service & speed');
+    if(!hasContact)miss.push('add your name & phone');
+    if(hasQuote&&!requiredMet())miss.push('upload required documents');
+    note.textContent='To submit: '+miss.join(', ')+'.';
+  }
+}
+
+function renderAll(){renderPlate();renderFlag();renderUploads();updateSubmit();}
+
+/* ─────────── submit → create order ─────────── */
+window.submitOrder=async function(){
+  var total=calcTotal();
+  var id='GX-'+String(Date.now()).slice(-5);
+  var flags=[];
+  if(S.answers.insurance==='no')flags.push('Insurance inactive / unsure — verify before filing');
+  if(S.answers.name==='no')flags.push('Name mismatch — needs supporting docs');
+  if(S.answers.prior==='yes')flags.push('Prior DMV rejection — pull reason first');
+
+  // build doc records (store thumbs persistently, full images in session memory)
+  var docRecords=[],blobBucket={};
+  Object.keys(S.files).forEach(function(k){
+    var label=(DOCS[S.svc].find(function(d){return d.key===k;})||{}).t||k;
+    S.files[k].forEach(function(f){
+      docRecords.push({label:label,name:f.name,type:f.type,thumb:f.thumb});
+      (blobBucket[k]=blobBucket[k]||[]).push(f.full);
+    });
+  });
+
+  var order={
+    id:id,
+    created:Date.now(),
+    status:'new',
+    service:S.svcLabel,svcKey:S.svc,
+    speed:S.speedLabel,
+    lineItems:[].concat(S.speedLabel?[{label:S.speedLabel,amt:S.speed}]:[],S.adds.map(function(a){return {label:a.label,amt:a.v};})),
+    total:total,
+    customer:{name:S.contact.f_name,phone:S.contact.f_phone,email:S.contact.f_email||'',plate:S.contact.f_plate||'',vehicle:S.contact.f_vehicle||''},
+    flags:flags,
+    docs:docRecords,
+    notes:''
+  };
+
+  var orders=(await Store.get(ORDERS_KEY))||[];
+  orders.unshift(order);
+  await Store.set(ORDERS_KEY,orders);
+  docBlobs[id]=blobBucket;
+
+  document.getElementById('confirmId').textContent='#'+id;
+  document.querySelectorAll('#custView section').forEach(function(s){if(s.id!=='confirmSec')s.classList.add('hidden');});
+  document.querySelector('#custView .hero').classList.add('hidden');
+  document.getElementById('confirmSec').classList.remove('hidden');
+  window.scrollTo(0,0);
+};
+
+window.resetCustomer=function(){
+  S={svc:null,svcLabel:null,speed:0,speedLabel:null,adds:[],answers:{insurance:null,name:null,prior:null},files:{},contact:{}};
+  document.querySelectorAll('#custView input').forEach(function(i){if(i.type==='radio'||i.type==='checkbox')i.checked=false;else i.value='';});
+  document.querySelectorAll('#custView .opt').forEach(function(o){o.classList.remove('sel');});
+  document.querySelectorAll('.yn button').forEach(function(b){b.classList.remove('on-yes','on-no');});
+  document.querySelectorAll('#custView section').forEach(function(s){s.classList.remove('hidden');});
+  document.getElementById('confirmSec').classList.add('hidden');
+  document.querySelector('#custView .hero').classList.remove('hidden');
+  renderAll();window.scrollTo(0,0);
+};
+
+/* ─────────── OWNER: login ─────────── */
+var ownerAuthed=false;
+window.tryLogin=function(){
+  var v=document.getElementById('pass').value;
+  if(v==='1234'){ownerAuthed=true;document.getElementById('loginGate').classList.add('hidden');document.getElementById('dashboard').classList.remove('hidden');renderDash();}
+  else{toast('Incorrect code');document.getElementById('pass').value='';}
+};
+
+/* ─────────── OWNER: dashboard ─────────── */
+var STATUS=[['new','New','new'],['reviewing','Reviewing','reviewing'],['dmv','At DMV','dmv'],['ready','Ready','ready'],['done','Completed','done']];
+var STATUS_LABEL={new:'New',reviewing:'Reviewing',dmv:'At DMV',ready:'Ready for pickup',done:'Completed'};
+var curFilter='all';
+
+document.getElementById('filters').addEventListener('click',function(e){
+  if(e.target.tagName!=='BUTTON')return;
+  curFilter=e.target.dataset.f;
+  document.querySelectorAll('#filters button').forEach(function(b){b.classList.toggle('on',b===e.target);});
+  renderBoard();
+});
+
+async function renderDash(){renderStats();renderBoard();}
+
+async function renderStats(){
+  var orders=(await Store.get(ORDERS_KEY))||[];
+  var nNew=orders.filter(function(o){return o.status==='new';}).length;
+  var nProg=orders.filter(function(o){return o.status==='reviewing'||o.status==='dmv';}).length;
+  var nReady=orders.filter(function(o){return o.status==='ready';}).length;
+  var rev=orders.reduce(function(s,o){return s+o.total;},0);
+  document.getElementById('st_new').textContent=nNew;
+  document.getElementById('st_prog').textContent=nProg;
+  document.getElementById('st_ready').textContent=nReady;
+  document.getElementById('st_rev').textContent=money(rev);
+}
+
+async function renderBoard(){
+  var orders=(await Store.get(ORDERS_KEY))||[];
+  var board=document.getElementById('board');
+  var list=orders.filter(function(o){
+    if(curFilter==='all')return true;
+    if(curFilter==='flagged')return o.flags&&o.flags.length;
+    return o.status===curFilter;
+  });
+  if(!list.length){
+    board.innerHTML='<div class="empty-board"><b>No orders here yet</b>Submit one from the customer site, or add sample orders below to see the pipeline in action.</div>';
+    return;
+  }
+  board.innerHTML=list.map(function(o){
+    var when=new Date(o.created).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    return '<div class="order'+(o.flags&&o.flags.length?' flagged':'')+'" onclick="openOrder(\''+o.id+'\')">'+
+      '<div class="oid">#'+o.id+'</div>'+
+      '<div class="who"><b>'+esc(o.customer.name||'—')+'</b><small>'+esc(o.service||'')+' · '+when+'</small>'+
+      (o.flags&&o.flags.length?'<small class="flagdot">⚠ '+o.flags.length+' flag'+(o.flags.length>1?'s':'')+'</small>':'')+'</div>'+
+      '<div class="right"><div class="amt">'+money(o.total)+'</div><span class="badge '+o.status+'">'+STATUS_LABEL[o.status]+'</span></div>'+
+      '</div>';
+  }).join('');
+}
+
+function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+/* ─────────── order drawer ─────────── */
+window.openOrder=async function(id){
+  var orders=(await Store.get(ORDERS_KEY))||[];
+  var o=orders.find(function(x){return x.id===id;});
+  if(!o)return;
+  var when=new Date(o.created).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  var h='';
+  h+='<h3>#'+o.id+'</h3><div class="dsub">'+when+'</div>';
+
+  if(o.flags&&o.flags.length){
+    h+='<div class="dsection"><div class="dl">⚠ Pre-screen flags</div>';
+    o.flags.forEach(function(f){h+='<div class="dflag"><b>Flag:</b> '+esc(f)+'</div>';});
+    h+='</div>';
+  }
+
+  h+='<div class="dsection"><div class="dl">Order</div>';
+  h+='<div class="kv"><span>Service</span><span>'+esc(o.service)+'</span></div>';
+  o.lineItems.forEach(function(li){h+='<div class="kv"><span>'+esc(li.label)+'</span><span>'+money(li.amt)+'</span></div>';});
+  h+='<div class="kv" style="border:none;padding-top:10px"><span style="color:var(--paper);font-weight:700">Total</span><span style="color:var(--gold);font-family:\'Anton\',sans-serif;font-size:18px">'+money(o.total)+'</span></div></div>';
+
+  h+='<div class="dsection"><div class="dl">Customer</div>';
+  h+='<div class="kv"><span>Name</span><span>'+esc(o.customer.name)+'</span></div>';
+  h+='<div class="kv"><span>Phone</span><span>'+esc(o.customer.phone)+'</span></div>';
+  if(o.customer.email)h+='<div class="kv"><span>Email</span><span>'+esc(o.customer.email)+'</span></div>';
+  if(o.customer.plate)h+='<div class="kv"><span>Plate / VIN</span><span>'+esc(o.customer.plate)+'</span></div>';
+  if(o.customer.vehicle)h+='<div class="kv"><span>Vehicle</span><span>'+esc(o.customer.vehicle)+'</span></div>';
+  h+='</div>';
+
+  h+='<div class="dsection"><div class="dl">Documents ('+o.docs.length+')</div><div class="ddocs">';
+  if(o.docs.length){
+    o.docs.forEach(function(d,i){
+      var thumb=d.thumb;
+      var full=(docBlobs[o.id]&&getFullFor(o.id,d))||thumb;
+      if(d.type.indexOf('image')===0&&thumb){h+='<div class="ddoc"><div class="box" onclick="openLightbox(\''+o.id+'\','+i+')"><img src="'+thumb+'"></div><div class="cap">'+esc(d.label)+'</div></div>';}
+      else{h+='<div class="ddoc"><div class="box"><div class="pdf">'+(d.type.indexOf('pdf')>=0?'PDF':'FILE')+'</div></div><div class="cap">'+esc(d.label)+'</div></div>';}
+    });
+  }else{h+='<span class="empty-note">No documents attached.</span>';}
+  h+='</div>';
+  if(!docBlobs[o.id])h+='<div class="empty-note" style="margin-top:8px;font-size:12px">Full-size images are available in the session they were uploaded. In production they live in secure cloud storage.</div>';
+  h+='</div>';
+
+  h+='<div class="dsection"><div class="dl">Status</div><div class="statusrow">';
+  STATUS.forEach(function(st){h+='<button class="'+(o.status===st[0]?'on':'')+'" onclick="setStatus(\''+o.id+'\',\''+st[0]+'\')">'+st[1]+'</button>';});
+  h+='</div></div>';
+
+  h+='<div class="dsection"><div class="dl">Internal notes</div><textarea class="notes" id="noteBox" placeholder="Add a note for the shop...">'+esc(o.notes||'')+'</textarea>';
+  h+='<div class="actbtns"><button class="btn-ghost" style="flex:1" onclick="saveNote(\''+o.id+'\')">Save note</button>';
+  h+='<button class="btn-ghost" style="border-color:rgba(226,87,107,.4);color:var(--warn)" onclick="delOrder(\''+o.id+'\')">Delete</button></div></div>';
+
+  document.getElementById('drawerInner').innerHTML=h;
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('drawerBg').classList.add('open');
+};
+
+function getFullFor(id,d){
+  var bucket=docBlobs[id];if(!bucket)return null;
+  for(var k in bucket){if(bucket.hasOwnProperty(k)){for(var j=0;j<bucket[k].length;j++){return bucket[k][0];}}}
+  return null;
+}
+
+window.openLightbox=function(id,docIndex){
+  var bucket=docBlobs[id];
+  var all=[];
+  if(bucket){for(var k in bucket){if(bucket.hasOwnProperty(k))all=all.concat(bucket[k]);}}
+  var src=all[docIndex]||null;
+  if(!src){toast('Full image not in this session');return;}
+  document.getElementById('lbImg').src=src;
+  document.getElementById('lightbox').classList.add('open');
+};
+window.closeLightbox=function(){document.getElementById('lightbox').classList.remove('open');};
+
+window.closeDrawer=function(){document.getElementById('drawer').classList.remove('open');document.getElementById('drawerBg').classList.remove('open');};
+
+window.setStatus=async function(id,status){
+  var orders=(await Store.get(ORDERS_KEY))||[];
+  var o=orders.find(function(x){return x.id===id;});if(!o)return;
+  o.status=status;await Store.set(ORDERS_KEY,orders);
+  openOrder(id);renderStats();renderBoard();toast('Marked '+STATUS_LABEL[status]);
+};
+window.saveNote=async function(id){
+  var orders=(await Store.get(ORDERS_KEY))||[];
+  var o=orders.find(function(x){return x.id===id;});if(!o)return;
+  o.notes=document.getElementById('noteBox').value;await Store.set(ORDERS_KEY,orders);toast('Note saved');
+};
+window.delOrder=async function(id){
+  var orders=(await Store.get(ORDERS_KEY))||[];
+  orders=orders.filter(function(x){return x.id!==id;});await Store.set(ORDERS_KEY,orders);delete docBlobs[id];
+  closeDrawer();renderStats();renderBoard();toast('Order deleted');
+};
+
+/* ─────────── demo seed / clear ─────────── */
+window.seedDemo=async function(){
+  var samples=[
+    {service:'Plate transfer / surrender',svcKey:'plate',speed:'Same-day service',lineItems:[{label:'Same-day service',amt:80},{label:'Plate surrender filing',amt:20}],total:100,status:'new',customer:{name:'Maria Gonzalez',phone:'(917) 555-0142',email:'maria.g@email.com',plate:'JKL-4821',vehicle:'Toyota Camry'},flags:['Insurance inactive / unsure — verify before filing'],docs:[{label:'Vehicle title or registration',name:'title.jpg',type:'image/jpeg',thumb:''},{label:'Insurance card (FS-20)',name:'ins.jpg',type:'image/jpeg',thumb:''}],notes:''},
+    {service:'Registration renewal',svcKey:'reg',speed:'2-day service',lineItems:[{label:'2-day service',amt:40},{label:'DMV forms prepared',amt:5}],total:45,status:'reviewing',customer:{name:'David Chen',phone:'(718) 555-0199',email:'',plate:'WPR-3310',vehicle:'Honda Civic'},flags:[],docs:[{label:'Current/expired registration',name:'reg.pdf',type:'application/pdf',thumb:''},{label:'Insurance card (FS-20)',name:'ins.jpg',type:'image/jpeg',thumb:''}],notes:'Called — confirmed pickup Friday.'},
+    {service:'Title transfer',svcKey:'title',speed:'Same-day service',lineItems:[{label:'Same-day service',amt:80},{label:'Notary stamp',amt:2}],total:82,status:'ready',customer:{name:'Aisha Rahman',phone:'(347) 555-0166',email:'aisha.r@email.com',plate:'—',vehicle:'Nissan Altima'},flags:['Name mismatch — needs supporting docs'],docs:[{label:'Signed title',name:'title.jpg',type:'image/jpeg',thumb:''},{label:'Bill of sale',name:'bos.jpg',type:'image/jpeg',thumb:''},{label:'Insurance card (FS-20)',name:'ins.jpg',type:'image/jpeg',thumb:''}],notes:'Marriage cert received, name cleared.'}
+  ];
+  var orders=(await Store.get(ORDERS_KEY))||[];
+  samples.forEach(function(s,i){s.id='GX-'+String(Date.now()-i*60000).slice(-5);s.created=Date.now()-i*3600000;orders.unshift(s);});
+  await Store.set(ORDERS_KEY,orders);
+  renderStats();renderBoard();toast('Added 3 sample orders');
+};
+window.clearAll=async function(){await Store.set(ORDERS_KEY,[]);docBlobs={};renderStats();renderBoard();toast('All data cleared');};
+
+/* ─────────── init ─────────── */
+renderAll();
+})();
+</script>
+</body>
+</html>
